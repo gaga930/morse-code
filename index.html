@@ -17,8 +17,17 @@
     <header class="hero">
       <p class="eyebrow">Morse Torch</p>
       <h1>摩斯密碼手電筒</h1>
-      <p class="lead">輸入文字後，用手機手電筒依摩斯密碼節奏閃爍發送。</p>
+      <p class="lead">輸入文字後，可用手電筒閃光或只播放聲音來發送摩斯密碼。</p>
     </header>
+
+    <section class="card">
+      <p class="field-label">發送方式</p>
+      <div class="mode-row" role="group" aria-label="發送方式">
+        <button id="mode-light" class="btn mode active" type="button" aria-pressed="true">燈光發送</button>
+        <button id="mode-sound" class="btn mode" type="button" aria-pressed="false">只播音</button>
+      </div>
+      <p id="mode-hint" class="status-hint">目前會用手電筒或全螢幕閃光發送，聲音可另外開關。</p>
+    </section>
 
     <section class="card status-card" aria-live="polite">
       <div class="status-row">
@@ -55,15 +64,36 @@
     <section class="card">
       <div class="speed-head">
         <label class="field-label" for="speed">發送速度</label>
-        <p class="speed-value"><span id="speed-value">12</span> WPM</p>
+        <p class="speed-value"><span id="speed-value">5</span> WPM</p>
       </div>
-      <input id="speed" type="range" min="5" max="30" step="1" value="12" />
-      <div class="speed-scale">
-        <span>慢</span>
-        <span>標準</span>
-        <span>快</span>
+      <input id="speed" type="range" min="0" max="4" step="1" value="0" />
+      <div class="speed-scale" aria-hidden="true">
+        <span>5</span>
+        <span>10</span>
+        <span>15</span>
+        <span>20</span>
+        <span>30+</span>
       </div>
-      <p id="timing-hint" class="status-hint">目前一個點約 100 毫秒。速度愈慢，閃爍愈容易辨識。</p>
+      <p id="speed-purpose" class="speed-purpose">初學者練習、視覺燈光／手電筒發送</p>
+      <p id="timing-hint" class="status-hint">點 240 毫秒（0.24 秒），劃 720 毫秒（0.72 秒）。</p>
+    </section>
+
+    <section class="card">
+      <div class="speed-head">
+        <label class="field-label" for="sound-toggle">摩斯密碼聲音</label>
+        <p class="speed-value" id="sound-state">開啟</p>
+      </div>
+      <label class="toggle-row" for="sound-toggle">
+        <input id="sound-toggle" type="checkbox" checked />
+        <span>發送時播放音調</span>
+      </label>
+      <div class="speed-head volume-head">
+        <label class="field-label" for="volume">音量</label>
+        <p class="speed-value"><span id="volume-value">70</span>%</p>
+      </div>
+      <input id="volume" type="range" min="0" max="100" step="1" value="70" />
+      <button id="test-sound" class="btn sound-test" type="button">試聽點與劃</button>
+      <p id="sound-hint" class="status-hint">點與劃是同一個音調，長度跟目前速度一致。</p>
     </section>
 
     <section class="card transmit-card">
@@ -81,7 +111,7 @@
         <li>請用手機 Chrome 開啟本頁，並允許相機權限，才能控制手電筒。</li>
         <li>手機連線通常需要 HTTPS。若瀏覽器不支援手電筒，會改用全螢幕閃光。</li>
         <li>支援英文字母、數字與常見標點。空白代表單字間隔。</li>
-        <li>點 = 短閃，劃 = 長閃（長度為點的 3 倍）。</li>
+        <li>點 = 短閃，劃 = 長閃（長度為點的 3 倍）。可選燈光發送，或切成只播音、不閃光。</li>
       </ul>
     </section>
   </main>
