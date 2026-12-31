@@ -239,7 +239,7 @@
     els.modeSound.disabled = state.transmitting;
     els.sendBtn.textContent = state.soundOnly ? "播放摩斯密碼" : "發送摩斯密碼";
     els.modeHint.textContent = state.soundOnly
-      ? "目前只播放聲音，不會閃手電筒或全螢幕。"
+      ? "目前使用聲音放送，不會閃手電筒或全螢幕。"
       : "目前會用手電筒或全螢幕閃光發送，聲音可另外開關。";
     updateSoundUi();
   }
@@ -252,6 +252,8 @@
       if (Number(els.volume.value) === 0) {
         els.volume.value = "70";
       }
+    } else {
+      els.soundToggle.checked = false;
     }
     updateModeUi();
   }
@@ -458,29 +460,57 @@
     els.enableTorch.disabled = active || Boolean(state.stream);
     els.overlayStop.hidden = !active || state.soundOnly;
     updateModeUi();
-    els.randDigits.disabled = active;
+    if (els.randDigits) els.randDigits.disabled = active;
+  }
+
+  function randomIndex(max) {
+    try {
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        const values = new Uint32Array(1);
+        window.crypto.getRandomValues(values);
+        return values[0] % max;
+      }
+    } catch (error) {
+      // Fall through to Math.random on browsers that block crypto.
+    }
+    return Math.floor(Math.random() * max);
   }
 
   function randomChars(length, alphabet) {
-    const chars = [];
-    const values = new Uint32Array(length);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(values);
-      for (let i = 0; i < length; i += 1) {
-        chars.push(alphabet[values[i] % alphabet.length]);
-      }
-    } else {
-      for (let i = 0; i < length; i += 1) {
-        chars.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
-      }
+    let result = "";
+    for (let i = 0; i < length; i += 1) {
+      result += alphabet.charAt(randomIndex(alphabet.length));
     }
-    return chars.join("");
+    return result;
+  }
+
+  function setMessageValue(next) {
+    const field = els.message;
+    if (!field) return;
+    field.disabled = false;
+    if (document.activeElement === field) {
+      field.blur();
+    }
+    const descriptor =
+      window.HTMLTextAreaElement &&
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+    if (descriptor && typeof descriptor.set === "function") {
+      descriptor.set.call(field, next);
+    }
+    field.value = next;
+    updatePreview();
+    try {
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    } catch (error) {
+      const evt = document.createEvent("Event");
+      evt.initEvent("input", true, true);
+      field.dispatchEvent(evt);
+    }
   }
 
   function fillRandomMessage(alphabet) {
-    if (state.transmitting) return;
-    els.message.value = randomChars(10, alphabet);
-    updatePreview();
+    if (state.transmitting || !els.message) return;
+    setMessageValue(randomChars(10, alphabet));
   }
 
   async function playSymbol(symbol, withLight) {
@@ -508,7 +538,7 @@
     els.transmitStatus.textContent = "準備發送…";
     els.currentSymbol.textContent = "·";
     if (state.soundOnly && !soundEnabled()) {
-      els.transmitStatus.textContent = "只播音模式需要開啟聲音，並把音量調高。";
+      els.transmitStatus.textContent = "聲音放送需要開啟聲音，並把音量調高。";
       return;
     }
 
@@ -609,7 +639,12 @@
   els.torchToggle.addEventListener("click", () => {
     setTorchCollapsed(!state.torchCollapsed);
   });
-  els.randDigits.addEventListener("click", () => fillRandomMessage("0123456789"));
+  if (els.randDigits) {
+    els.randDigits.addEventListener("click", (event) => {
+      event.preventDefault();
+      fillRandomMessage("0123456789");
+    });
+  }
   els.sendBtn.addEventListener("click", transmit);
   els.stopBtn.addEventListener("click", stopTransmit);
   els.overlayStop.addEventListener("click", stopTransmit);
