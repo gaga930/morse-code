@@ -1,0 +1,380 @@
+(() => {
+  const MORSE_MAP = {
+    A: ".-",
+    B: "-...",
+    C: "-.-.",
+    D: "-..",
+    E: ".",
+    F: "..-.",
+    G: "--.",
+    H: "....",
+    I: "..",
+    J: ".---",
+    K: "-.-",
+    L: ".-..",
+    M: "--",
+    N: "-.",
+    O: "---",
+    P: ".--.",
+    Q: "--.-",
+    R: ".-.",
+    S: "...",
+    T: "-",
+    U: "..-",
+    V: "...-",
+    W: ".--",
+    X: "-..-",
+    Y: "-.--",
+    Z: "--..",
+    0: "-----",
+    1: ".----",
+    2: "..---",
+    3: "...--",
+    4: "....-",
+    5: ".....",
+    6: "-....",
+    7: "--...",
+    8: "---..",
+    9: "----.",
+    ".": ".-.-.-",
+    ",": "--..--",
+    "?": "..--..",
+    "'": ".----.",
+    "!": "-.-.--",
+    "/": "-..-.",
+    "(": "-.--.",
+    ")": "-.--.-",
+    "&": ".-...",
+    ":": "---...",
+    ";": "-.-.-.",
+    "=": "-...-",
+    "+": ".-.-.",
+    "-": "-....-",
+    _: "..--.-",
+    '"': ".-..-.",
+    $: "...-..-",
+    "@": ".--.-.",
+  };
+
+  const els = {
+    overlay: document.getElementById("flash-overlay"),
+    preview: document.getElementById("camera-preview"),
+    torchDot: document.getElementById("torch-dot"),
+    torchStatus: document.getElementById("torch-status"),
+    torchHint: document.getElementById("torch-hint"),
+    enableTorch: document.getElementById("enable-torch"),
+    testFlash: document.getElementById("test-flash"),
+    message: document.getElementById("message"),
+    charCount: document.getElementById("char-count"),
+    morsePreview: document.getElementById("morse-preview"),
+    speed: document.getElementById("speed"),
+    speedValue: document.getElementById("speed-value"),
+    timingHint: document.getElementById("timing-hint"),
+    transmitStatus: document.getElementById("transmit-status"),
+    currentSymbol: document.getElementById("current-symbol"),
+    sendBtn: document.getElementById("send-btn"),
+    stopBtn: document.getElementById("stop-btn"),
+    overlayStop: document.getElementById("overlay-stop"),
+  };
+
+  const state = {
+    stream: null,
+    track: null,
+    torchSupported: false,
+    usingFallback: false,
+    transmitting: false,
+    abort: false,
+    wakeLock: null,
+  };
+
+  function unitMs() {
+    return Math.round(1200 / Number(els.speed.value));
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  function normalizeText(text) {
+    return text.toUpperCase().replace(/\s+/g, " ").trim();
+  }
+
+  function encodeMessage(text) {
+    const normalized = normalizeText(text);
+    const unsupported = [];
+    const words = normalized.split(" ").filter(Boolean);
+    const encodedWords = words.map((word) => {
+      const letters = [];
+      for (const char of word) {
+        if (MORSE_MAP[char]) {
+          letters.push(MORSE_MAP[char]);
+        } else {
+          unsupported.push(char);
+        }
+      }
+      return letters.join(" ");
+    });
+
+    return {
+      normalized,
+      morse: encodedWords.filter(Boolean).join(" / "),
+      unsupported: [...new Set(unsupported)],
+    };
+  }
+
+  function updatePreview() {
+    const value = els.message.value;
+    els.charCount.textContent = String(value.length);
+    const encoded = encodeMessage(value);
+    if (!encoded.normalized) {
+      els.morsePreview.textContent = "輸入文字後會顯示對應的點與劃";
+      return;
+    }
+    if (encoded.unsupported.length) {
+      els.morsePreview.textContent = `無法發送：${encoded.unsupported.join(" ")}。請改用英文字母、數字或標點。`;
+      return;
+    }
+    els.morsePreview.textContent = encoded.morse || "輸入文字後會顯示對應的點與劃";
+  }
+
+  function updateSpeedUi() {
+    const wpm = Number(els.speed.value);
+    const unit = unitMs();
+    els.speedValue.textContent = String(wpm);
+    els.timingHint.textContent = `目前一個點約 ${unit} 毫秒，一個劃約 ${unit * 3} 毫秒。`;
+  }
+
+  function setTorchUi(kind, title, hint) {
+    els.torchDot.className = `dot ${kind}`.trim();
+    els.torchStatus.textContent = title;
+    els.torchHint.textContent = hint;
+  }
+
+  async function setLight(on) {
+    if (state.torchSupported && state.track) {
+      try {
+        await state.track.applyConstraints({ advanced: [{ torch: on }] });
+        return;
+      } catch (error) {
+        try {
+          await state.track.applyConstraints({ torch: on });
+          return;
+        } catch (innerError) {
+          state.torchSupported = false;
+          state.usingFallback = true;
+        }
+      }
+    }
+
+    els.overlay.hidden = !on;
+    document.body.style.background = on ? "#ffffff" : "";
+  }
+
+  async function requestWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    try {
+      state.wakeLock = await navigator.wakeLock.request("screen");
+    } catch (error) {
+      state.wakeLock = null;
+    }
+  }
+
+  async function releaseWakeLock() {
+    if (!state.wakeLock) return;
+    try {
+      await state.wakeLock.release();
+    } catch (error) {
+      // Ignore release errors when the page is already hidden.
+    }
+    state.wakeLock = null;
+  }
+
+  async function enableTorch() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      state.usingFallback = true;
+      els.testFlash.disabled = false;
+      setTorchUi(
+        "fallback",
+        "此瀏覽器無法開啟相機",
+        "已改用全螢幕閃光。請改用手機 Chrome，並以 HTTPS 開啟本頁。"
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: "environment" },
+        },
+      });
+
+      const track = stream.getVideoTracks()[0];
+      els.preview.srcObject = stream;
+      await els.preview.play().catch(() => {});
+
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      const torchSupported = Boolean(capabilities.torch);
+
+      state.stream = stream;
+      state.track = track;
+      state.torchSupported = torchSupported;
+      state.usingFallback = !torchSupported;
+      els.enableTorch.disabled = true;
+      els.testFlash.disabled = false;
+
+      if (torchSupported) {
+        setTorchUi(
+          "ready",
+          "手電筒已就緒",
+          "發送時會用後鏡頭手電筒閃爍摩斯密碼。"
+        );
+      } else {
+        setTorchUi(
+          "fallback",
+          "此裝置未提供手電筒控制",
+          "已改用全螢幕閃光。手機請用 Android Chrome，並允許相機權限。"
+        );
+      }
+    } catch (error) {
+      state.usingFallback = true;
+      els.testFlash.disabled = false;
+      const denied = error && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError");
+      setTorchUi(
+        "error",
+        denied ? "相機權限被拒絕" : "無法啟用手電筒",
+        denied
+          ? "請在瀏覽器設定中允許相機權限後再試一次。目前可先用全螢幕閃光。"
+          : "請確認使用 HTTPS、手機瀏覽器，並允許相機。目前可先用全螢幕閃光。"
+      );
+    }
+  }
+
+  async function testFlash() {
+    els.testFlash.disabled = true;
+    await setLight(true);
+    await sleep(350);
+    await setLight(false);
+    els.testFlash.disabled = state.transmitting;
+  }
+
+  function setTransmitUi(active) {
+    state.transmitting = active;
+    els.sendBtn.disabled = active;
+    els.stopBtn.disabled = !active;
+    els.message.disabled = active;
+    els.speed.disabled = active;
+    els.testFlash.disabled = active || (!state.torchSupported && !state.usingFallback);
+    els.enableTorch.disabled = active || Boolean(state.stream);
+    els.overlayStop.hidden = !active;
+  }
+
+  async function flashSymbol(symbol) {
+    const unit = unitMs();
+    const onMs = symbol === "-" ? unit * 3 : unit;
+    els.currentSymbol.textContent = symbol === "-" ? "—" : "·";
+    await setLight(true);
+    await sleep(onMs);
+    await setLight(false);
+  }
+
+  async function transmit() {
+    const encoded = encodeMessage(els.message.value);
+    if (!encoded.normalized) {
+      els.transmitStatus.textContent = "請先輸入要發送的文字";
+      return;
+    }
+    if (encoded.unsupported.length) {
+      els.transmitStatus.textContent = `含有無法發送的字元：${encoded.unsupported.join(" ")}`;
+      return;
+    }
+
+    els.transmitStatus.textContent = "準備發送…";
+    els.currentSymbol.textContent = "·";
+
+    if (!state.stream && !state.usingFallback) {
+      await enableTorch();
+    }
+
+    state.abort = false;
+    setTransmitUi(true);
+    await requestWakeLock();
+    els.transmitStatus.textContent = "發送中…";
+
+    const unit = unitMs();
+    const words = encoded.normalized.split(" ");
+
+    try {
+      for (let w = 0; w < words.length; w += 1) {
+        const word = words[w];
+        for (let i = 0; i < word.length; i += 1) {
+          const char = word[i];
+          const pattern = MORSE_MAP[char];
+          els.transmitStatus.textContent = `發送中：${char}  ${pattern}`;
+
+          for (let s = 0; s < pattern.length; s += 1) {
+            if (state.abort) throw new Error("aborted");
+            await flashSymbol(pattern[s]);
+            if (s < pattern.length - 1) {
+              els.currentSymbol.textContent = " ";
+              await sleep(unit);
+            }
+          }
+
+          if (i < word.length - 1) {
+            els.currentSymbol.textContent = " ";
+            await sleep(unit * 3);
+          }
+        }
+
+        if (w < words.length - 1) {
+          els.currentSymbol.textContent = "/";
+          await sleep(unit * 7);
+        }
+      }
+
+      els.transmitStatus.textContent = "發送完成";
+      els.currentSymbol.textContent = "·";
+    } catch (error) {
+      els.transmitStatus.textContent = "已停止發送";
+      els.currentSymbol.textContent = "·";
+    } finally {
+      await setLight(false);
+      await releaseWakeLock();
+      setTransmitUi(false);
+    }
+  }
+
+  function stopTransmit() {
+    state.abort = true;
+  }
+
+  els.message.addEventListener("input", updatePreview);
+  els.speed.addEventListener("input", updateSpeedUi);
+  els.enableTorch.addEventListener("click", enableTorch);
+  els.testFlash.addEventListener("click", testFlash);
+  els.sendBtn.addEventListener("click", transmit);
+  els.stopBtn.addEventListener("click", stopTransmit);
+  els.overlayStop.addEventListener("click", stopTransmit);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.transmitting) {
+      requestWakeLock();
+    }
+  });
+
+  window.addEventListener("beforeunload", () => {
+    state.abort = true;
+    if (state.track) {
+      state.track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+    }
+    if (state.stream) {
+      state.stream.getTracks().forEach((track) => track.stop());
+    }
+  });
+
+  updatePreview();
+  updateSpeedUi();
+})();
