@@ -29,17 +29,26 @@
       <p id="mode-hint" class="status-hint">目前會用手電筒或全螢幕閃光發送，聲音可另外開關。</p>
     </section>
 
-    <section class="card status-card" aria-live="polite">
-      <div class="status-row">
-        <span id="torch-dot" class="dot"></span>
-        <div>
-          <p id="torch-status" class="status-title">尚未啟用手電筒</p>
-          <p id="torch-hint" class="status-hint">請用手機瀏覽器開啟，並允許相機權限。手電筒需要 HTTPS 或本機連線。</p>
+    <section class="card status-card" id="torch-card" aria-live="polite">
+      <button id="torch-toggle" class="torch-toggle" type="button" hidden aria-expanded="true">
+        <span class="torch-toggle-main">
+          <span id="torch-summary-dot" class="dot"></span>
+          <span id="torch-summary">手電筒測試</span>
+        </span>
+        <span id="torch-toggle-label">展開</span>
+      </button>
+      <div id="torch-panel">
+        <div class="status-row">
+          <span id="torch-dot" class="dot"></span>
+          <div>
+            <p id="torch-status" class="status-title">尚未啟用手電筒</p>
+            <p id="torch-hint" class="status-hint">請用手機瀏覽器開啟，並允許相機權限。手電筒需要 HTTPS 或本機連線。</p>
+          </div>
         </div>
-      </div>
-      <div class="btn-row">
-        <button id="enable-torch" class="btn primary" type="button">啟用手電筒</button>
-        <button id="test-flash" class="btn" type="button" disabled>測試閃一下</button>
+        <div class="btn-row">
+          <button id="enable-torch" class="btn primary" type="button">啟用手電筒</button>
+          <button id="test-flash" class="btn" type="button" disabled>測試閃一下</button>
+        </div>
       </div>
     </section>
 
@@ -58,6 +67,15 @@
       <div class="morse-box">
         <p class="field-label">摩斯密碼預覽</p>
         <p id="morse-preview" class="morse-preview">輸入文字後會顯示對應的點與劃</p>
+      </div>
+    </section>
+
+    <section class="card transmit-card">
+      <p id="transmit-status" class="transmit-status">待命中</p>
+      <p id="current-symbol" class="current-symbol" aria-hidden="true">·</p>
+      <div class="btn-row">
+        <button id="send-btn" class="btn primary send" type="button">發送摩斯密碼</button>
+        <button id="stop-btn" class="btn danger" type="button" disabled>停止</button>
       </div>
     </section>
 
@@ -94,15 +112,6 @@
       <input id="volume" type="range" min="0" max="100" step="1" value="70" />
       <button id="test-sound" class="btn sound-test" type="button">試聽點與劃</button>
       <p id="sound-hint" class="status-hint">點與劃是同一個音調，長度跟目前速度一致。</p>
-    </section>
-
-    <section class="card transmit-card">
-      <p id="transmit-status" class="transmit-status">待命中</p>
-      <p id="current-symbol" class="current-symbol" aria-hidden="true">·</p>
-      <div class="btn-row">
-        <button id="send-btn" class="btn primary send" type="button">發送摩斯密碼</button>
-        <button id="stop-btn" class="btn danger" type="button" disabled>停止</button>
-      </div>
     </section>
 
     <section class="card notes">

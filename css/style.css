@@ -113,6 +113,51 @@ body {
   box-shadow: var(--shadow);
 }
 
+.torch-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.torch-toggle[hidden] {
+  display: none;
+}
+
+.torch-toggle-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#torch-summary-dot[hidden] {
+  display: none;
+}
+
+#torch-toggle-label {
+  color: var(--amber);
+  font-size: 0.9rem;
+  flex: 0 0 auto;
+}
+
+.status-card.collapsed {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.status-card.collapsed #torch-panel {
+  display: none;
+}
+
 .status-row {
   display: flex;
   gap: 12px;

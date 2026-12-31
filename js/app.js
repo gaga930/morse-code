@@ -64,6 +64,12 @@
     torchHint: document.getElementById("torch-hint"),
     enableTorch: document.getElementById("enable-torch"),
     testFlash: document.getElementById("test-flash"),
+    torchCard: document.getElementById("torch-card"),
+    torchPanel: document.getElementById("torch-panel"),
+    torchToggle: document.getElementById("torch-toggle"),
+    torchSummary: document.getElementById("torch-summary"),
+    torchSummaryDot: document.getElementById("torch-summary-dot"),
+    torchToggleLabel: document.getElementById("torch-toggle-label"),
     message: document.getElementById("message"),
     charCount: document.getElementById("char-count"),
     morsePreview: document.getElementById("morse-preview"),
@@ -97,6 +103,7 @@
     wakeLock: null,
     toneOn: false,
     soundOnly: false,
+    torchCollapsed: false,
   };
 
   const audio = {
@@ -299,8 +306,35 @@
 
   function setTorchUi(kind, title, hint) {
     els.torchDot.className = `dot ${kind}`.trim();
+    els.torchSummaryDot.className = `dot ${kind}`.trim();
     els.torchStatus.textContent = title;
     els.torchHint.textContent = hint;
+    updateTorchSummary();
+  }
+
+  function updateTorchSummary() {
+    els.torchSummary.textContent = state.torchCollapsed
+      ? els.torchStatus.textContent
+      : "手電筒測試";
+    els.torchSummaryDot.hidden = !state.torchCollapsed;
+  }
+
+  function setTorchCollapsed(collapsed) {
+    state.torchCollapsed = collapsed;
+    els.torchCard.classList.toggle("collapsed", collapsed);
+    els.torchToggle.hidden = !collapsed;
+    els.torchToggle.setAttribute("aria-expanded", String(!collapsed));
+    els.torchToggleLabel.textContent = collapsed ? "展開" : "收合";
+    if (!collapsed) {
+      els.torchToggle.hidden = !(state.stream || state.usingFallback);
+    }
+    updateTorchSummary();
+  }
+
+  function collapseTorchCardIfEnabled() {
+    if (state.stream || state.usingFallback) {
+      setTorchCollapsed(true);
+    }
   }
 
   async function setLight(on) {
@@ -351,6 +385,7 @@
         "此瀏覽器無法開啟相機",
         "已改用全螢幕閃光。請改用手機 Chrome，並以 HTTPS 開啟本頁。"
       );
+      collapseTorchCardIfEnabled();
       return;
     }
 
@@ -389,6 +424,7 @@
           "已改用全螢幕閃光。手機請用 Android Chrome，並允許相機權限。"
         );
       }
+      collapseTorchCardIfEnabled();
     } catch (error) {
       state.usingFallback = true;
       els.testFlash.disabled = false;
@@ -546,6 +582,9 @@
   els.modeSound.addEventListener("click", () => setOutputMode(true));
   els.enableTorch.addEventListener("click", enableTorch);
   els.testFlash.addEventListener("click", testFlash);
+  els.torchToggle.addEventListener("click", () => {
+    setTorchCollapsed(!state.torchCollapsed);
+  });
   els.sendBtn.addEventListener("click", transmit);
   els.stopBtn.addEventListener("click", stopTransmit);
   els.overlayStop.addEventListener("click", stopTransmit);
