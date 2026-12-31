@@ -91,6 +91,7 @@
     modeLight: document.getElementById("mode-light"),
     modeSound: document.getElementById("mode-sound"),
     modeHint: document.getElementById("mode-hint"),
+    randDigits: document.getElementById("rand-digits"),
   };
 
   const state = {
@@ -457,6 +458,29 @@
     els.enableTorch.disabled = active || Boolean(state.stream);
     els.overlayStop.hidden = !active || state.soundOnly;
     updateModeUi();
+    els.randDigits.disabled = active;
+  }
+
+  function randomChars(length, alphabet) {
+    const chars = [];
+    const values = new Uint32Array(length);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(values);
+      for (let i = 0; i < length; i += 1) {
+        chars.push(alphabet[values[i] % alphabet.length]);
+      }
+    } else {
+      for (let i = 0; i < length; i += 1) {
+        chars.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
+      }
+    }
+    return chars.join("");
+  }
+
+  function fillRandomMessage(alphabet) {
+    if (state.transmitting) return;
+    els.message.value = randomChars(10, alphabet);
+    updatePreview();
   }
 
   async function playSymbol(symbol, withLight) {
@@ -585,6 +609,7 @@
   els.torchToggle.addEventListener("click", () => {
     setTorchCollapsed(!state.torchCollapsed);
   });
+  els.randDigits.addEventListener("click", () => fillRandomMessage("0123456789"));
   els.sendBtn.addEventListener("click", transmit);
   els.stopBtn.addEventListener("click", stopTransmit);
   els.overlayStop.addEventListener("click", stopTransmit);
